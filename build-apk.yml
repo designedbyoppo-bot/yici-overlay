@@ -1,0 +1,58 @@
+name: YiciOverlay Android APK Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Find and extract source package
+        run: |
+          set -e
+          mkdir -p source
+          ZIP=$(find . -maxdepth 2 -name "YiciOverlay_GitHub_CloudBuild.zip" | head -n 1)
+          if [ -z "$ZIP" ]; then
+            echo "找不到 YiciOverlay_GitHub_CloudBuild.zip"
+            exit 1
+          fi
+          unzip -o "$ZIP" -d source
+          unzip -o source/YiciOverlay_Android13_Source.zip -d source/project
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Build APK
+        run: |
+          cd source/project/YiciOverlay
+          gradle --no-daemon assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: YiciOverlay-Android13-APK
+          path: source/project/YiciOverlay/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
